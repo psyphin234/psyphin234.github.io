@@ -57,6 +57,23 @@
     card.appendChild(el("h3", null, project.title));
     card.appendChild(el("p", null, project.description));
     if (project.updated) card.appendChild(el("p", "card-updated", project.updated));
+    // Credit for a photo that is not ours (for example a CC BY-SA picture from Wikimedia Commons).
+    if (project.imageCredit) {
+      var credit = el("p", "card-updated card-credit", "Photo: ");
+      var who = el("a", null, project.imageCredit.author);
+      who.href = project.imageCredit.url;
+      who.target = "_blank";
+      who.rel = "noopener";
+      var lic = el("a", null, project.imageCredit.license);
+      lic.href = project.imageCredit.licenseUrl;
+      lic.target = "_blank";
+      lic.rel = "noopener";
+      credit.appendChild(who);
+      credit.appendChild(document.createTextNode(", "));
+      credit.appendChild(lic);
+      credit.appendChild(document.createTextNode(", cropped"));
+      card.appendChild(credit);
+    }
 
     if (project.url) {
       var link = el("a", external ? "button" : "button button--plain", project.cta || "Open");

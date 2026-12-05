@@ -437,6 +437,21 @@ body.scrolled .brand {
   color: var(--metal-dark);
 }
 
+/* Photo credit line under a card (follows the "updated" line, so it sits closer to it) */
+.card p.card-credit {
+  margin-top: -12px;
+}
+
+.card p.card-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.card p.card-credit a:hover {
+  color: var(--accent);
+}
+
 /* Cards fade up as they scroll into view (class added by js/main.js) */
 .card.reveal {
   opacity: 0;
