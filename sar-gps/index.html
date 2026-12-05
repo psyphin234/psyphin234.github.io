@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en-ZA" data-circuit="still">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAR Coordinate Converter: UTM, MGRS, Lo grid, Garmin, Plus Codes | PsyPhin</title>
+  <meta name="description" content="Convert GPS positions for search and rescue between decimal degrees, Garmin degrees and decimal minutes, DMS, UTM, MGRS, the South African Lo grid, Plus Codes and what3words, including Cape and Arc 1950 datums.">
+  <meta name="theme-color" content="#040817">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://psyphin.co.za/sar-gps/">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="favicon-96x96.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="favicon-192x192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="brand-bar">
+    <div class="brand-nav">
+      <a class="back-link" href="../sar/"><span class="back-link-arrow" aria-hidden="true">&larr;</span> <span class="back-link-label"><span class="back-link-more">More </span>SAR tools</span> <span class="back-link-domain">psyphin.co.za</span></a>
+    </div>
+    <div class="brand-inner">
+      <a class="brand-logo-link" href="https://psyphin.co.za/" aria-label="PsyPhin home"><img src="logo.jpg" alt="PsyPhin" class="brand-logo" width="560" height="501"></a>
+      <div class="brand-text">
+        <p class="brand-eyebrow">Search and rescue &middot; Coordinate converter</p>
+        <h1>SAR Coordinate Converter</h1>
+        <p class="subtitle">Type or paste a position in almost any format and get it back in every other: Garmin, UTM, MGRS, the SA Lo grid, Plus Codes and what3words, across WGS84, Cape and Arc 1950 datums. Runs in your browser and works offline once loaded.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+  <section class="panel" aria-label="Datum and options">
+    <div class="row">
+      <div>
+        <label for="dFrom">Input datum</label>
+        <select id="dFrom"></select>
+      </div>
+      <div>
+        <label for="dTo">Output datum</label>
+        <select id="dTo"></select>
+      </div>
+      <div>
+        <label for="mgrsDp">MGRS precision</label>
+        <select id="mgrsDp">
+          <option value="5">1 m (10 digits)</option>
+          <option value="4">10 m (8 digits)</option>
+          <option value="3">100 m (6 digits)</option>
+          <option value="2">1 km (4 digits)</option>
+        </select>
+      </div>
+    </div>
+    <details>
+      <summary>More options</summary>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="utmZone">Force UTM / MGRS zone</label>
+          <input type="number" id="utmZone" min="1" max="60" placeholder="auto">
+        </div>
+        <div>
+          <label for="loZone">Force Lo zone</label>
+          <select id="loZone"><option value="">auto</option></select>
+        </div>
+        <div>
+          <label class="check"><input type="checkbox" id="southDefault" checked>
+          <span>Unsigned latitudes are <b>South</b> (e.g. <code>33.92 18.42</code> means 33.92&deg;S). Only applies when no N/S letter or minus sign is given.</span></label>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-single" aria-selected="true" aria-controls="p-single">Single position</button>
+    <button role="tab" id="t-batch" aria-selected="false" aria-controls="p-batch">List / exercise waypoints</button>
+    <button role="tab" id="t-help" aria-selected="false" aria-controls="p-help">Formats &amp; notes</button>
+  </div>
+
+  <!-- SINGLE -->
+  <section class="tabpanel" id="p-single" role="tabpanel" aria-labelledby="t-single">
+    <div class="panel">
+      <label for="in">Position</label>
+      <textarea id="in" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off"
+        placeholder="e.g.  -33.9628 18.4098   |   S 33° 57.768' E 018° 24.588'   |   34H 262345 6240123   |   Lo19 Y 12345 X 3760000   |   4FRW3X8W+WR   |   ///filled.count.soap"></textarea>
+      <div class="actions">
+        <button class="primary" id="go">Convert</button>
+        <button id="paste">Paste</button>
+        <button id="locate">Use my location</button>
+        <button id="clear">Clear</button>
+      </div>
+      <div class="chips" id="examples"><span>Try an example:</span></div>
+      <div id="status" aria-live="polite"></div>
+    </div>
+    <div class="grid" id="results"></div>
+
+    <details class="panel" id="w3wbox">
+      <summary>what3words settings</summary>
+      <p class="small-print">what3words is a proprietary system and cannot be calculated offline. This page calls the what3words API using <b>your own</b> API key (free keys are available from <a href="https://accounts.what3words.com/create-api-key" target="_blank" rel="noopener">what3words</a>). The key is saved only in this browser. Note that the position you convert is sent to what3words &mdash; don&rsquo;t use it for anything sensitive that your agency wouldn&rsquo;t send to a third party.</p>
+      <label for="w3wKey">API key</label>
+      <input type="password" id="w3wKey" autocomplete="off" placeholder="XXXXXXXX">
+    </details>
+  </section>
+
+  <!-- BATCH -->
+  <section class="tabpanel" id="p-batch" role="tabpanel" aria-labelledby="t-batch" hidden>
+    <div class="panel">
+      <label for="batchIn">One position per line &nbsp;(optionally <code>Name: position</code>)</label>
+      <textarea id="batchIn" rows="8" spellcheck="false" placeholder="Alpha: -33.9628 18.4098&#10;Bravo: S 33° 57.768' E 018° 24.588'&#10;Charlie: 34H 262345 6240123&#10;Lo19 Y 12345 X 3760000"></textarea>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="bfmt">Convert all to</label>
+          <select id="bfmt"></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="bgo">Convert list</button>
+        <button id="bcopy">Copy results</button>
+        <button id="bcsv">Download CSV</button>
+        <button id="bgpx">Download GPX</button>
+        <button id="bclear">Clear</button>
+      </div>
+      <p class="small-print">GPX files are always written in WGS84, which is what Garmin units, BaseCamp, Google Earth and most apps expect. what3words is not available for lists.</p>
+      <div id="bstatus" aria-live="polite"></div>
+      <div class="tablewrap"><table id="btable" hidden>
+        <thead><tr><th>#</th><th>Name</th><th>Input</th><th>Read as</th><th>Output</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section class="tabpanel help" id="p-help" role="tabpanel" aria-labelledby="t-help" hidden>
+    <div class="panel">
+      <h3 style="margin-top:0">What you can type in</h3>
+      <div class="tablewrap"><table>
+        <tr><td>Decimal degrees</td><td><code>-33.9628 18.4098</code> &nbsp; <code>33.9628S 18.4098E</code> &nbsp; <code>-33,9628 18,4098</code></td></tr>
+        <tr><td>Deg + decimal minutes<br>(Garmin default)</td><td><code>S 33° 57.768' E 018° 24.588'</code> &nbsp; <code>S33 57.768 E18 24.588</code></td></tr>
+        <tr><td>Deg / min / sec</td><td><code>33°57'46.1"S 18°24'35.3"E</code> &nbsp; <code>335746S 0182435E</code></td></tr>
+        <tr><td>UTM</td><td><code>34H 262345 6240123</code> &nbsp; <code>34 south 262345 6240123</code></td></tr>
+        <tr><td>MGRS</td><td><code>34HBK6234540123</code> &nbsp; <code>34H BK 62345 40123</code></td></tr>
+        <tr><td>SA Lo grid</td><td><code>Lo19 Y 12345.6 X 3760000.0</code> &nbsp; <code>Lo19 12345.6 3760000.0</code> (Y first, then X)</td></tr>
+        <tr><td>Plus Code (Google Maps)</td><td>Full codes only: <code>4FRW3X8W+WR</code> &mdash; a short code like <code>3X8W+WR Cape Town</code> needs its town, so use the full version (tap the code in Google Maps to see it, or ask for the &ldquo;global code&rdquo;).</td></tr>
+        <tr><td>what3words</td><td><code>///filled.count.soap</code> (needs an API key &mdash; see below the results)</td></tr>
+      </table></div>
+
+      <h3>Datums &mdash; the thing that bites in the field</h3>
+      <p><b>WGS84 / Hartebeesthoek94</b> is what every handheld GPS, phone, Google Maps and current NGI (Chief Directorate: National Geo-spatial Information) products use. For rescue work the two are the same thing.</p>
+      <p><b>Cape Datum</b> (Clarke 1880) is on older 1:50&nbsp;000 topo sheets. Read a coordinate off an old map and type it in as <i>Cape</i>, or the same point differs by roughly 50&ndash;100&nbsp;m between the two datums (about 60&nbsp;m in Cape Town). <b>Arc 1950</b> is the equivalent for Zimbabwe, Botswana, Mozambique, Lesotho, Eswatini and neighbours. Check the datum printed in the map margin &mdash; and what your GPS is set to.</p>
+      <p>The Cape/Arc shifts here are a standard three-parameter approximation: accurate to a few metres in most of South Africa but not survey grade. Where a map publishes its own WGS84 offset, trust the map.</p>
+      <p>Plus Codes, what3words and the Google/OpenStreetMap links are always WGS84; the converter handles that for you.</p>
+
+      <h3>Grids</h3>
+      <p><b>UTM</b> zones in southern Africa run 33 to 36 (the 33/34 boundary is at 18&deg;E, which runs through Cape Town&rsquo;s west coast &mdash; use <i>Force UTM zone</i> under More options when an exercise keeps everyone on one zone).</p>
+      <p><b>Lo grid</b> is the South African system: Transverse Mercator with central meridians on odd degrees (Lo15 &hellip; Lo33), scale factor 1, and coordinates in metres where <b>Y is westing</b> and <b>X is southing</b> &mdash; so a point east of the central meridian has a negative Y, and every point in South Africa has a positive X. Output shown to 0.1&nbsp;m.</p>
+      <p><b>MGRS</b> is truncated (not rounded) to the square&rsquo;s south-west corner, the usual convention. When you enter a low-precision MGRS reference, the centre of the square is used.</p>
+      <p>A UTM zone letter is read as a <i>latitude band</i> (C&ndash;X). Band <code>N</code> and <code>S</code> are therefore in the <b>northern</b> hemisphere &mdash; for southern hemisphere in &ldquo;hemisphere&rdquo; style, write <code>south</code> instead of a letter.</p>
+
+      <h3>Always double-check</h3>
+      <p>This is a planning and cross-checking aid. For a live callout, read the result back and confirm it against a second source (a second device, or the map) before committing teams.</p>
+    </div>
+  </section>
+</main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Planning and cross-checking aid only. Confirm any position against a second source before committing teams.</p>
+      <p>More SAR tools: <a href="../GP-weather/">SAR Weather</a> &middot; <a href="../sar/">all SAR tools</a>.</p>
+      <p>&copy; <span id="year"></span> PsyPhin</p>
+    </div>
+  </footer>
+
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="js/converter.js"></script>
+  <script src="js/circuit.js"></script>
+</body>
+</html>

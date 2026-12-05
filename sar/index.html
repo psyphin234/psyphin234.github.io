@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Unlisted team page: reached only from the small "SAR" link in the home page footer.
+       Not in sitemap.xml, disallowed in robots.txt. -->
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>SAR tools · PsyPhin</title>
+  <meta name="theme-color" content="#040817">
+
+  <link rel="icon" href="../favicon.ico" sizes="48x48">
+  <link rel="icon" href="../favicon-96x96.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="../favicon-192x192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" sizes="180x180">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="../index.html" aria-label="PsyPhin home"><img src="../assets/img/brand-64.png" alt="" width="30" height="30"><span>PsyPhin</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="../index.html#tools">Tools</a>
+        <a href="../index.html#projects">Projects</a>
+        <a href="../contact.html">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero hero--compact">
+      <a href="../index.html" aria-label="PsyPhin home">
+        <picture>
+          <source type="image/webp"
+                  srcset="../assets/img/logo-480.webp 480w, ../assets/img/logo-800.webp 800w"
+                  sizes="(max-width: 530px) 60vw, 320px">
+          <img class="hero-logo"
+               src="../assets/img/logo-480.jpg"
+               srcset="../assets/img/logo-480.jpg 480w, ../assets/img/logo-800.jpg 800w"
+               sizes="(max-width: 530px) 60vw, 320px"
+               width="1200" height="655"
+               alt="PsyPhin logo">
+        </picture>
+      </a>
+    </section>
+
+    <section class="section">
+      <p class="back-link"><a class="button button--secondary button--plain" href="../index.html">&larr; Back to home</a></p>
+      <h1>SAR tools</h1>
+      <div class="grid">
+        <article class="card">
+          <ul class="tags"><li>Weather</li><li>Gauteng</li></ul>
+          <h3>SAR Weather</h3>
+          <p>Radar, thunderstorm outlook for the next 12 hours, area forecasts for tonight, and sun and moon times for Greater Gauteng.</p>
+          <a class="button button--plain" href="../GP-weather/" aria-label="Open: SAR Weather">Open</a>
+        </article>
+        <article class="card">
+          <ul class="tags"><li>GPS</li><li>Coordinates</li></ul>
+          <h3>SAR Coordinate Converter</h3>
+          <p>Convert a position between Garmin, Google Maps, UTM, MGRS, the SA Lo grid, Plus Codes and what3words, across WGS84, Cape and Arc 1950 datums.</p>
+          <a class="button button--plain" href="../sar-gps/" aria-label="Open: SAR Coordinate Converter">Open</a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; <span id="year">2026</span> PsyPhin &middot; psyphin.co.za</p>
+  </footer>
+
+  <script src="../js/circuit.js"></script>
+  <script src="../js/main.js"></script>
+  <!-- GoatCounter: cookie-free visitor stats at https://psyphin.goatcounter.com/ -->
+  <script data-goatcounter="https://psyphin.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

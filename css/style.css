@@ -1031,6 +1031,25 @@ body.scrolled .brand {
 .site-footer p + p {
   margin-top: 10px;
 }
+/* Quiet link to the unlisted SAR tools page: small, faint, last thing on the home page. */
+.site-footer .sar-link {
+  margin-top: 18px;
+}
+.site-footer .sar-link a {
+  display: inline-block;
+  padding: 6px 12px;
+  color: var(--metal-dark);
+  opacity: 0.45;
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+  text-decoration: none;
+  transition: opacity 0.2s, color 0.2s;
+}
+.site-footer .sar-link a:hover,
+.site-footer .sar-link a:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+}
 
 @media (max-width: 600px) {
   .nav {
