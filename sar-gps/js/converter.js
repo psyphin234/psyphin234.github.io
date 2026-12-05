@@ -498,6 +498,56 @@ function gpx(points){
     points.map(p => `  <wpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"><name>${esc(p.name)}</name></wpt>\n`).join('') + '</gpx>\n';
 }
 
+
+/* ------------------------------------------------------------------ CalTopo */
+// CalTopo imports and exports GPX, KML and GeoJSON (all WGS84).
+const caltopoUrl = (lat, lon) => `https://caltopo.com/map.html#ll=${lat.toFixed(5)},${lon.toFixed(5)}&z=15`;
+function kml(points){
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>SAR Coordinate Converter</name>\n` +
+    points.map(p => `  <Placemark><name>${esc(p.name)}</name>${p.desc ? `<description>${esc(p.desc)}</description>` : ''}<Point><coordinates>${p.lon.toFixed(7)},${p.lat.toFixed(7)},0</coordinates></Point></Placemark>\n`).join('') +
+    '</Document></kml>\n';
+}
+function geojson(points){
+  return JSON.stringify({type:'FeatureCollection', features: points.map(p => ({
+    type:'Feature',
+    properties:{title:p.name, name:p.name, description:p.desc || '', class:'Marker'},
+    geometry:{type:'Point', coordinates:[+p.lon.toFixed(7), +p.lat.toFixed(7)]}
+  }))}, null, 1);
+}
+// Read the points (only points) out of a GPX, KML or GeoJSON file's text -> [{name, lat, lon}]
+function readWaypointFile(text, filename){
+  const out = [];
+  const t = text.trim();
+  const add = (name, lat, lon) => { if(isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.push({name: String(name||'').trim(), lat, lon}); };
+  if(t.startsWith('{') || t.startsWith('[')){
+    const j = JSON.parse(t);
+    const feats = j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : [{type:'Feature', properties:{}, geometry:j}];
+    (feats||[]).forEach(f => {
+      const g = f && f.geometry; if(!g || g.type !== 'Point') return;
+      const pr = f.properties || {};
+      add(pr.title || pr.name || '', g.coordinates[1], g.coordinates[0]);
+    });
+  } else {
+    const doc = new DOMParser().parseFromString(t, 'application/xml');
+    if(doc.getElementsByTagName('parsererror').length) throw new Error('That file isn’t valid GPX, KML or GeoJSON.');
+    [...doc.getElementsByTagName('wpt')].forEach(w => {
+      const n = w.getElementsByTagName('name')[0];
+      add(n ? n.textContent : '', parseFloat(w.getAttribute('lat')), parseFloat(w.getAttribute('lon')));
+    });
+    [...doc.getElementsByTagName('Placemark')].forEach(pm => {
+      const c = pm.getElementsByTagName('Point')[0];
+      const co = c && c.getElementsByTagName('coordinates')[0];
+      if(!co) return;
+      const [lon, lat] = co.textContent.trim().split(/[,\s]+/).map(parseFloat);
+      const n = pm.getElementsByTagName('name')[0];
+      add(n ? n.textContent : '', lat, lon);
+    });
+  }
+  return out;
+}
+// A signed coordinate written with N/S/E/W letters, so it can never be mistaken for an unsigned (south-default) one.
+const hemiDD = (lat, lon) => `${Math.abs(lat).toFixed(7)}${lat<0?'S':'N'} ${Math.abs(lon).toFixed(7)}${lon<0?'W':'E'}`;
+
 async function convertSingle(){
   const seq = ++state.seq;
   const opts = readOpts();
@@ -539,13 +589,13 @@ async function convertSingle(){
     const plus = plusEncode(w.latW, w.lonW);
     res.appendChild(card('Plus Code', plus, {tag:'WGS84', note:`Paste into Google Maps. 10-digit form: <span style="font-family:var(--mono)">${plus.slice(0,-1)}</span>`}));
 
-    res.appendChild(card('what3words', '', {tag:'WGS84', noval:true, note:'Opens what3words.com for this position (the position is sent to what3words when you click).',
-      links:[{text:'Find on what3words.com', href: w3wUrl(w.latW.toFixed(6) + ',' + w.lonW.toFixed(6))}]}));
+    res.appendChild(card('what3words', '', {noval:true, links:[{text:'Find on what3words.com', href: w3wUrl(w.latW.toFixed(6) + ',' + w.lonW.toFixed(6))}]}));
 
     const wl = fmtDD(w.latW, w.lonW, 6).replace(' ', '');
     const name = 'Position';
-    res.appendChild(card('Share / open', `${w.latW.toFixed(6)},${w.lonW.toFixed(6)}`, {tag:'WGS84', note:'Paste into any maps app.', links:[
+    res.appendChild(card('Share / open', `${w.latW.toFixed(6)},${w.lonW.toFixed(6)}`, {tag:'WGS84', note:'Paste into any maps app. To put it on a CalTopo map as a marker, download the GPX and import it there.', links:[
       {text:'Google Maps', href:`https://www.google.com/maps?q=${wl}`},
+      {text:'Open in CalTopo', href: caltopoUrl(w.latW, w.lonW)},
       {text:'OpenStreetMap', href:`https://www.openstreetmap.org/?mlat=${w.latW.toFixed(6)}&mlon=${w.lonW.toFixed(6)}#map=16/${w.latW.toFixed(5)}/${w.lonW.toFixed(5)}`},
       {text:'Download GPX', onclick: () => download('position.gpx', 'application/gpx+xml', gpx([{name, lat:w.latW, lon:w.lonW}]))}
     ]}));
@@ -694,6 +744,24 @@ function init(){
     const rows = goodRows().map(r => [r.name, r.line, r.read, r.latW.toFixed(7), r.lonW.toFixed(7), FORMATS[r.fmt].title, o.to, r.out].map(q).join(','));
     download('coordinates.csv', 'text/csv', [head.join(','), ...rows].join('\r\n') + '\r\n');
   };
+  const pts = () => goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW, desc: `${r.line} → ${r.out}`}));
+  $('#bkml').onclick = () => download('waypoints.kml', 'application/vnd.google-earth.kml+xml', kml(pts()));
+  $('#bjson').onclick = () => download('waypoints.json', 'application/geo+json', geojson(pts()));
+  $('#bload').onclick = () => $('#bfile').click();
+  $('#bfile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    try{
+      const pts = readWaypointFile(await f.text(), f.name);
+      if(!pts.length){ $('#bstatus').innerHTML = '<div class="msg warn">No points found in that file. Only waypoints / markers are read, not tracks, routes or shapes.</div>'; return; }
+      const lines = pts.map((p,i) => `${(p.name || 'WP' + String(i+1).padStart(3,'0')).replace(/[:\t\r\n]+/g,' ')}: ${hemiDD(p.lat, p.lon)}`);
+      const box = $('#batchIn');
+      box.value = (box.value.trim() ? box.value.trim() + '\n' : '') + lines.join('\n');
+      $('#dFrom').value = 'WGS84';          // GPX, KML and GeoJSON are always WGS84
+      convertBatch();
+      $('#bstatus').insertAdjacentHTML('afterbegin', `<div class="msg ok">Loaded ${pts.length} point${pts.length===1?'':'s'} from ${esc(f.name)}. Input datum set to WGS84, which these files always use.${pts.length > 300 ? ' That is a lot of points for CalTopo, which can struggle past a few hundred.' : ''}</div>`);
+    }catch(err){ $('#bstatus').innerHTML = `<div class="msg err">${esc(err.message || 'Couldn’t read that file.')}</div>`; }
+  });
   $('#bgpx').onclick = () => download('waypoints.gpx', 'application/gpx+xml', gpx(goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW}))));
 
   if($('#in').value) convertSingle();
