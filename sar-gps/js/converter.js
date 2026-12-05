@@ -501,7 +501,17 @@ function gpx(points){
 
 /* ------------------------------------------------------------------ CalTopo */
 // CalTopo imports and exports GPX, KML and GeoJSON (all WGS84).
-const caltopoUrl = (lat, lon) => `https://caltopo.com/map.html#ll=${lat.toFixed(5)},${lon.toFixed(5)}&z=15`;
+// CalTopo can't be given a marker by link (a link only centres the map), so adding precise points
+// = download a GPX and open CalTopo centred on them; the user then uses CalTopo's Import.
+function calTopoAdd(g, filename){
+  download(filename, 'application/gpx+xml', gpx(g));
+  const lats = g.map(p => p.lat), lons = g.map(p => p.lon);
+  const span = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons));
+  const z = span > 0 ? Math.min(16, Math.max(4, Math.floor(Math.log2(937 / span)))) : 16;
+  const url = `https://caltopo.com/map.html#ll=${((Math.max(...lats) + Math.min(...lats)) / 2).toFixed(5)},${((Math.max(...lons) + Math.min(...lons)) / 2).toFixed(5)}&z=${z}`;
+  window.open(url, '_blank', 'noopener');
+  return `Downloaded <b>${esc(filename)}</b> (${g.length} point${g.length===1?'':'s'}) and opened CalTopo. In CalTopo, use its <b>Import</b> function and choose that file to add ${g.length===1?'the point as a marker':'the points as markers'}.`;
+}
 function kml(points){
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>SAR Coordinate Converter</name>\n` +
     points.map(p => `  <Placemark><name>${esc(p.name)}</name>${p.desc ? `<description>${esc(p.desc)}</description>` : ''}<Point><coordinates>${p.lon.toFixed(7)},${p.lat.toFixed(7)},0</coordinates></Point></Placemark>\n`).join('') +
@@ -593,9 +603,9 @@ async function convertSingle(){
 
     const wl = fmtDD(w.latW, w.lonW, 6).replace(' ', '');
     const name = 'Position';
-    res.appendChild(card('Share / open', `${w.latW.toFixed(6)},${w.lonW.toFixed(6)}`, {tag:'WGS84', note:'Paste into any maps app. To put it on a CalTopo map as a marker, download the GPX and import it there.', links:[
+    res.appendChild(card('Share / open', `${w.latW.toFixed(6)},${w.lonW.toFixed(6)}`, {tag:'WGS84', note:'Paste into any maps app. <b>Add to CalTopo</b> downloads a GPX and opens CalTopo; import the file there to get an exact marker.', links:[
       {text:'Google Maps', href:`https://www.google.com/maps?q=${wl}`},
-      {text:'Open in CalTopo', href: caltopoUrl(w.latW, w.lonW)},
+      {text:'Add to CalTopo', onclick: () => $('#status').insertAdjacentHTML('beforeend', `<div class="msg ok">${calTopoAdd([{name:'Position', lat:w.latW, lon:w.lonW}], 'position.gpx')}</div>`)},
       {text:'OpenStreetMap', href:`https://www.openstreetmap.org/?mlat=${w.latW.toFixed(6)}&mlon=${w.lonW.toFixed(6)}#map=16/${w.latW.toFixed(5)}/${w.lonW.toFixed(5)}`},
       {text:'Download GPX', onclick: () => download('position.gpx', 'application/gpx+xml', gpx([{name, lat:w.latW, lon:w.lonW}]))}
     ]}));
@@ -638,12 +648,12 @@ function convertBatch(){
     if(error){ bad++; batchRows.push({n, name, line, error}); }
     else { ok++; batchRows.push({n, name: name || ('WP' + String(n).padStart(3,'0')), line: body, read: w.format, out, latW: w.latW, lonW: w.lonW, fmt, notes: w.notes}); }
   });
-  batchRows.forEach(r => {
+  batchRows.forEach((r, idx) => {
     const tr = document.createElement('tr');
     tr.innerHTML = r.error
       ? `<td>${r.n}</td><td>${esc(r.name||'')}</td><td class="mono">${esc(r.line)}</td><td colspan="3" class="bad">${esc(r.error)}</td>`
-      : `<td>${r.n}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.line)}</td><td>${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono">${esc(r.out)}</td>` +
-        `<td class="maplinks"><a href="https://www.google.com/maps?q=${r.latW.toFixed(6)},${r.lonW.toFixed(6)}" target="_blank" rel="noopener">Google</a> &middot; <a href="${caltopoUrl(r.latW, r.lonW)}" target="_blank" rel="noopener">CalTopo</a></td>`;
+      : `<td>${r.n}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.line)}</td><td>${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono"><span class="outval">${esc(r.out)}</span> <button type="button" class="small rowcopy" data-i="${idx}" aria-label="Copy ${esc(r.name)} output">Copy</button></td>` +
+        `<td class="maplinks"><a href="https://www.google.com/maps?q=${r.latW.toFixed(6)},${r.lonW.toFixed(6)}" target="_blank" rel="noopener">Google</a> &middot; <a href="#" class="calrow" data-i="${idx}" title="Downloads a GPX of this point and opens CalTopo">CalTopo + GPX</a></td>`;
     if(r.notes && r.notes.length) tr.title = r.notes.map(x => x.replace(/<[^>]+>/g,'')).join(' ');
     tb.appendChild(tr);
   });
@@ -738,6 +748,7 @@ function init(){
   $('#bgo').onclick = convertBatch;
   $('#bclear').onclick = () => { $('#batchIn').value = ''; convertBatch(); };
   $('#bcopy').onclick = e => copyText(goodRows().map(r => (r.name ? r.name + ': ' : '') + r.out).join('\n'), e.target);
+  $('#bcopyvals').onclick = e => copyText(goodRows().map(r => r.out).join('\n'), e.target);
   $('#bcsv').onclick = () => {
     const q = v => '"' + String(v).replace(/"/g,'""') + '"';
     const o = readOpts();
@@ -749,14 +760,16 @@ function init(){
   $('#bcaltopo').onclick = () => {
     const g = pts();
     if(!g.length){ $('#bstatus').innerHTML = '<div class="msg warn">Convert a list first.</div>'; return; }
-    download('waypoints.gpx', 'application/gpx+xml', gpx(g));
-    const lats = g.map(p => p.lat), lons = g.map(p => p.lon);
-    const span = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons));
-    const z = span > 0 ? Math.min(16, Math.max(4, Math.floor(Math.log2(937 / span)))) : 15;
-    const url = `https://caltopo.com/map.html#ll=${((Math.max(...lats) + Math.min(...lats)) / 2).toFixed(5)},${((Math.max(...lons) + Math.min(...lons)) / 2).toFixed(5)}&z=${z}`;
-    window.open(url, '_blank', 'noopener');
-    $('#bstatus').insertAdjacentHTML('afterbegin', `<div class="msg ok">Downloaded <b>waypoints.gpx</b> (${g.length} point${g.length===1?'':'s'}) and opened CalTopo. In CalTopo, use its <b>Import</b> function and choose that file to add the points as markers.</div>`);
+    $('#bstatus').insertAdjacentHTML('afterbegin', `<div class="msg ok">${calTopoAdd(g, 'waypoints.gpx')}</div>`);
   };
+  $('#btable tbody').addEventListener('click', e => {
+    const cb = e.target.closest('button.rowcopy');
+    if(cb){ copyText(batchRows[+cb.dataset.i].out, cb); return; }
+    const a = e.target.closest('a.calrow'); if(!a) return;
+    e.preventDefault();
+    const r = batchRows[+a.dataset.i];
+    $('#bstatus').insertAdjacentHTML('afterbegin', `<div class="msg ok">${calTopoAdd([{name:r.name, lat:r.latW, lon:r.lonW, desc:`${r.line} → ${r.out}`}], (r.name || 'point').replace(/[^\w.-]+/g,'_') + '.gpx')}</div>`);
+  });
   $('#bkml').onclick = () => download('waypoints.kml', 'application/vnd.google-earth.kml+xml', kml(pts()));
   $('#bjson').onclick = () => download('waypoints.json', 'application/geo+json', geojson(pts()));
   $('#bload').onclick = () => $('#bfile').click();
