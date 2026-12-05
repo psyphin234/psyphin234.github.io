@@ -711,9 +711,9 @@ function convertBatch(){
   batchRows.forEach((r, idx) => {
     const tr = document.createElement('tr');
     tr.innerHTML = r.error
-      ? `<td>${r.n}</td><td>${esc(r.name||'')}</td><td class="mono">${esc(r.line)}</td><td colspan="3" class="bad">${esc(r.error)}</td>`
-      : `<td>${r.n}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.line)}</td><td>${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono"><span class="outval">${esc(r.out)}</span> <button type="button" class="small rowcopy" data-i="${idx}" aria-label="Copy ${esc(r.name)} output">Copy</button></td>` +
-        `<td class="maplinks"><a href="https://www.google.com/maps?q=${r.latW.toFixed(6)},${r.lonW.toFixed(6)}" target="_blank" rel="noopener">Google</a> &middot; <a href="#" class="calrow" data-i="${idx}" title="Downloads a GPX of this point and opens CalTopo">CalTopo + GPX</a></td>`;
+      ? `<td data-label="No.">${r.n}</td><td data-label="Name">${esc(r.name||'')}</td><td class="mono" data-label="Input">${esc(r.line)}</td><td colspan="3" class="bad" data-label="Problem">${esc(r.error)}</td>`
+      : `<td data-label="No.">${r.n}</td><td data-label="Name">${esc(r.name)}</td><td class="mono" data-label="Input">${esc(r.line)}</td><td data-label="Read as">${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono outcell" data-label="Output"><span class="outval">${esc(r.out)}</span> <button type="button" class="small rowcopy" data-i="${idx}" aria-label="Copy ${esc(r.name)} output">Copy</button></td>` +
+        `<td class="maplinks" data-label="Map"><a href="https://www.google.com/maps?q=${r.latW.toFixed(6)},${r.lonW.toFixed(6)}" target="_blank" rel="noopener">Google</a> &middot; <a href="#" class="calrow" data-i="${idx}" title="Downloads a GPX of this point and opens CalTopo">CalTopo + GPX</a></td>`;
     if(r.notes && r.notes.length) tr.title = r.notes.map(x => x.replace(/<[^>]+>/g,'')).join(' ');
     tb.appendChild(tr);
   });
