@@ -641,8 +641,9 @@ function convertBatch(){
   batchRows.forEach(r => {
     const tr = document.createElement('tr');
     tr.innerHTML = r.error
-      ? `<td>${r.n}</td><td>${esc(r.name||'')}</td><td class="mono">${esc(r.line)}</td><td colspan="2" class="bad">${esc(r.error)}</td>`
-      : `<td>${r.n}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.line)}</td><td>${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono">${esc(r.out)}</td>`;
+      ? `<td>${r.n}</td><td>${esc(r.name||'')}</td><td class="mono">${esc(r.line)}</td><td colspan="3" class="bad">${esc(r.error)}</td>`
+      : `<td>${r.n}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.line)}</td><td>${esc(r.read)}${r.notes.length?' ⚠':''}</td><td class="mono">${esc(r.out)}</td>` +
+        `<td class="maplinks"><a href="https://www.google.com/maps?q=${r.latW.toFixed(6)},${r.lonW.toFixed(6)}" target="_blank" rel="noopener">Google</a> &middot; <a href="${caltopoUrl(r.latW, r.lonW)}" target="_blank" rel="noopener">CalTopo</a></td>`;
     if(r.notes && r.notes.length) tr.title = r.notes.map(x => x.replace(/<[^>]+>/g,'')).join(' ');
     tb.appendChild(tr);
   });
@@ -745,6 +746,17 @@ function init(){
     download('coordinates.csv', 'text/csv', [head.join(','), ...rows].join('\r\n') + '\r\n');
   };
   const pts = () => goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW, desc: `${r.line} → ${r.out}`}));
+  $('#bcaltopo').onclick = () => {
+    const g = pts();
+    if(!g.length){ $('#bstatus').innerHTML = '<div class="msg warn">Convert a list first.</div>'; return; }
+    download('waypoints.gpx', 'application/gpx+xml', gpx(g));
+    const lats = g.map(p => p.lat), lons = g.map(p => p.lon);
+    const span = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons));
+    const z = span > 0 ? Math.min(16, Math.max(4, Math.floor(Math.log2(937 / span)))) : 15;
+    const url = `https://caltopo.com/map.html#ll=${((Math.max(...lats) + Math.min(...lats)) / 2).toFixed(5)},${((Math.max(...lons) + Math.min(...lons)) / 2).toFixed(5)}&z=${z}`;
+    window.open(url, '_blank', 'noopener');
+    $('#bstatus').insertAdjacentHTML('afterbegin', `<div class="msg ok">Downloaded <b>waypoints.gpx</b> (${g.length} point${g.length===1?'':'s'}) and opened CalTopo. In CalTopo, use its <b>Import</b> function and choose that file to add the points as markers.</div>`);
+  };
   $('#bkml').onclick = () => download('waypoints.kml', 'application/vnd.google-earth.kml+xml', kml(pts()));
   $('#bjson').onclick = () => download('waypoints.json', 'application/geo+json', geojson(pts()));
   $('#bload').onclick = () => $('#bfile').click();
