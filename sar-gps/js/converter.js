@@ -446,25 +446,9 @@ function safeFormat(key, ctx){
   try{ return FORMATS[key].fn(ctx); }catch(e){ return null; }
 }
 
-/* ------------------------------------------------------------ what3words API */
-const W3W = 'https://api.what3words.com/v3/';
-async function w3wFetch(path, key){
-  let r;
-  try{ r = await fetch(W3W + path + '&key=' + encodeURIComponent(key)); }
-  catch(e){ throw new ParseError('Couldn’t reach what3words — are you online?'); }
-  const j = await r.json().catch(() => ({}));
-  if(j.error) throw new ParseError('what3words: ' + (j.error.message || j.error.code));
-  return j;
-}
+/* ------------------------------------------------------------ what3words */
+// No API: the free what3words plan can't convert, so we just open their own site.
 const w3wUrl = path => 'https://what3words.com/' + encodeURIComponent(path).replace(/%2C/g, ',');
-async function w3wToCoords(words, key){
-  const j = await w3wFetch('convert-to-coordinates?words=' + encodeURIComponent(words), key);
-  return [j.coordinates.lat, j.coordinates.lng];
-}
-async function coordsToW3w(lat, lon, key){
-  const j = await w3wFetch('convert-to-3wa?coordinates=' + encodeURIComponent(lat.toFixed(6)+','+lon.toFixed(6)), key);
-  return j.words;
-}
 
 /* ---------------------------------------------------------------------- UI */
 const state = {seq:0, last:null};
@@ -488,10 +472,10 @@ function download(name, mime, text){
   a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-function card(title, value, {tag, note, links}={}){
+function card(title, value, {tag, note, links, noval}={}){
   const el = document.createElement('div'); el.className = 'card';
   el.innerHTML = `<div class="ct"><span>${esc(title)}</span>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
-    <div class="val${value?'':' na'}">${value?esc(value):'n/a'}</div>${note?`<div class="note">${note}</div>`:''}`;
+    ${noval ? '' : `<div class="val${value?'':' na'}">${value?esc(value):'n/a'}</div>`}${note?`<div class="note">${note}</div>`:''}`;
   const foot = document.createElement('div'); foot.className = 'cardfoot';
   if(value){
     const b = document.createElement('button'); b.className='small'; b.textContent='Copy';
@@ -524,18 +508,10 @@ async function convertSingle(){
   if(!raw.trim()){ setStatus(''); return; }
   try{
     const parsed = parseInput(raw, opts);
-    const key = localStorage.getItem('w3wKey') || '';
     let w;
     if(parsed.kind === 'w3w'){
-      const w3wLink = `<a class="linkbtn" href="${w3wUrl(parsed.words)}" target="_blank" rel="noopener">Open ///${esc(parsed.words)} on what3words.com</a>`;
-      const manual = why => setStatus(`${why} Open the address on what3words.com, read its latitude and longitude there, and paste them here.<br><br>${w3wLink}`, 'warn');
-      if(!key){ manual('Converting a what3words address needs a what3words API key on a paid plan (the free plan doesn’t include it).'); return; }
-      setStatus('Looking up what3words…', 'ok');
-      let lat, lon;
-      try{ [lat, lon] = await w3wToCoords(parsed.words, key); }
-      catch(e){ if(seq !== state.seq) return; manual(esc(e.message) + '.'); return; }
-      if(seq !== state.seq) return;
-      w = {latW: lat, lonW: lon, format: 'what3words ///' + parsed.words, notes:['what3words is always WGS84 — the input datum setting was ignored.']};
+      setStatus(`<a class="linkbtn" href="${w3wUrl(parsed.words)}" target="_blank" rel="noopener">Open ///${esc(parsed.words)} on what3words.com</a>`, 'ok');
+      return;
     } else w = toWGS84(parsed, opts);
 
     const ctx = makeCtx(w.latW, w.lonW, opts);
@@ -563,20 +539,8 @@ async function convertSingle(){
     const plus = plusEncode(w.latW, w.lonW);
     res.appendChild(card('Plus Code', plus, {tag:'WGS84', note:`Paste into Google Maps. 10-digit form: <span style="font-family:var(--mono)">${plus.slice(0,-1)}</span>`}));
 
-    const w3wFind = {text:'Find on what3words.com', href: w3wUrl(w.latW.toFixed(6) + ',' + w.lonW.toFixed(6))};
-    const w3wNoKey = 'Not converted on this page. Use the button to see the what3words address for this position (the position is sent to what3words when you click).';
-    const w3wCard = card('what3words', key ? 'looking up…' : '', {tag:'WGS84', note: key ? 'Position is sent to what3words to look this up.' : w3wNoKey, links: key ? [] : [w3wFind]});
-    res.appendChild(w3wCard);
-    if(key){
-      coordsToW3w(w.latW, w.lonW, key).then(words => {
-        if(seq !== state.seq) return;
-        const nc = card('what3words', '///' + words, {tag:'WGS84', note:'3 m × 3 m square containing this position', links:[{text:'Open', href:'https://what3words.com/' + encodeURIComponent(words)}]});
-        w3wCard.replaceWith(nc);
-      }).catch(e => {
-        if(seq !== state.seq) return;
-        w3wCard.replaceWith(card('what3words', '', {tag:'WGS84', note:`<span class="bad">${esc(e.message)}</span><br>${w3wNoKey}`, links:[w3wFind]}));
-      });
-    }
+    res.appendChild(card('what3words', '', {tag:'WGS84', noval:true, note:'Opens what3words.com for this position (the position is sent to what3words when you click).',
+      links:[{text:'Find on what3words.com', href: w3wUrl(w.latW.toFixed(6) + ',' + w.lonW.toFixed(6))}]}));
 
     const wl = fmtDD(w.latW, w.lonW, 6).replace(' ', '');
     const name = 'Position';
@@ -665,7 +629,7 @@ function init(){
   ['dFrom','dTo','mgrsDp','utmZone','loZone'].forEach(id => { if(saved[id] != null) $('#'+id).value = saved[id]; });
   if(saved.southDefault != null) $('#southDefault').checked = saved.southDefault;
   if(saved.bfmt) $('#bfmt').value = saved.bfmt;
-  $('#w3wKey').value = localStorage.getItem('w3wKey') || '';
+  localStorage.removeItem('w3wKey');   // an earlier version stored a what3words API key here
 
   // from URL hash
   const hp = new URLSearchParams(location.hash.slice(1));
@@ -681,7 +645,6 @@ function init(){
   ['dFrom','dTo','mgrsDp','utmZone','loZone','southDefault','bfmt'].forEach(id => {
     $('#'+id).addEventListener('change', () => { saveSettings(); convertSingle(); if($('#batchIn').value.trim()) convertBatch(); });
   });
-  $('#w3wKey').addEventListener('change', e => { localStorage.setItem('w3wKey', e.target.value.trim()); convertSingle(); });
 
   // tabs
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
