@@ -558,10 +558,27 @@ function readWaypointFile(text, filename){
 // A signed coordinate written with N/S/E/W letters, so it can never be mistaken for an unsigned (south-default) one.
 const hemiDD = (lat, lon) => `${Math.abs(lat).toFixed(7)}${lat<0?'S':'N'} ${Math.abs(lon).toFixed(7)}${lon<0?'W':'E'}`;
 
+/* ------------------------------------------------- keep what was typed (reloads, phone killing the tab) */
+const DRAFT_KEY = 'sarDraft';
+function readDraft(){ try{ return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); }catch(e){ return {}; } }
+function saveDraft(){
+  try{
+    const tab = [...document.querySelectorAll('.tabs button')].find(b => b.getAttribute('aria-selected') === 'true');
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({single: $('#in').value, batch: $('#batchIn').value, tab: tab ? tab.id : '', t: Date.now()}));
+  }catch(e){ /* private mode / storage full: nothing to do */ }
+}
+// After a Clear, offer to bring the text back (a mis-tap while in a hurry shouldn't lose a radio call).
+function offerUndo(statusEl, box, prev, redo){
+  if(!prev.trim()) return;
+  statusEl.innerHTML = '<div class="msg warn">Cleared. <button type="button" class="small undo">Undo</button></div>';
+  statusEl.querySelector('.undo').onclick = () => { box.value = prev; statusEl.innerHTML = ''; redo(); box.focus(); };
+}
+
 async function convertSingle(){
   const seq = ++state.seq;
   const opts = readOpts();
   const raw = $('#in').value;
+  saveDraft();
   const res = $('#results');
   res.innerHTML = '';
   state.last = null;
@@ -620,6 +637,7 @@ async function convertSingle(){
 /* ------------------------------------------------------------------- batch */
 let batchRows = [];
 function convertBatch(){
+  saveDraft();
   const opts = readOpts();
   const fmt = $('#bfmt').value;
   const lines = $('#batchIn').value.split(/\r?\n/);
@@ -696,7 +714,13 @@ function init(){
   const hp = new URLSearchParams(location.hash.slice(1));
   if(hp.get('from') && DATUMS[hp.get('from')]) dFrom.value = hp.get('from');
   if(hp.get('to') && DATUMS[hp.get('to')]) dTo.value = hp.get('to');
-  if(hp.get('q')) $('#in').value = hp.get('q');
+  // Restore what was being typed. Opening a shared link (#q=...) shows that link's position, but a reload
+  // of this page always brings back the latest draft, which can be newer than the address.
+  const draft = readDraft();
+  const reloaded = ((performance.getEntriesByType('navigation')[0]) || {}).type === 'reload';
+  if(hp.get('q') && !(reloaded && draft.single)) $('#in').value = hp.get('q');
+  else if(draft.single) $('#in').value = draft.single;
+  if(draft.batch) $('#batchIn').value = draft.batch;
 
   const saveSettings = () => {
     const s = {southDefault: $('#southDefault').checked, bfmt: $('#bfmt').value};
@@ -711,14 +735,22 @@ function init(){
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     document.querySelectorAll('.tabpanel').forEach(p => p.hidden = p.id !== b.getAttribute('aria-controls'));
+    saveDraft();
   }));
+  if(draft.tab && document.getElementById(draft.tab)) document.getElementById(draft.tab).click();
 
   // single
   let timer;
-  $('#in').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(convertSingle, 350); });
+  // saved on every keystroke, not after the pause, so a refresh straight after typing loses nothing
+  $('#in').addEventListener('input', () => { saveDraft(); clearTimeout(timer); timer = setTimeout(convertSingle, 350); });
+  $('#batchIn').addEventListener('input', saveDraft);
   $('#in').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); clearTimeout(timer); convertSingle(); } });
   $('#go').onclick = convertSingle;
-  $('#clear').onclick = () => { $('#in').value = ''; convertSingle(); $('#in').focus(); history.replaceState(null,'',location.pathname); };
+  $('#clear').onclick = () => {
+    const prev = $('#in').value;
+    $('#in').value = ''; convertSingle(); $('#in').focus(); history.replaceState(null,'',location.pathname);
+    offerUndo($('#status'), $('#in'), prev, convertSingle);
+  };
   $('#paste').onclick = async () => {
     try{ $('#in').value = await navigator.clipboard.readText(); convertSingle(); }
     catch(e){ setStatus('Your browser blocked clipboard access — long-press in the box and choose Paste instead.', 'warn'); }
@@ -746,7 +778,11 @@ function init(){
 
   // batch
   $('#bgo').onclick = convertBatch;
-  $('#bclear').onclick = () => { $('#batchIn').value = ''; convertBatch(); };
+  $('#bclear').onclick = () => {
+    const prev = $('#batchIn').value;
+    $('#batchIn').value = ''; convertBatch();
+    offerUndo($('#bstatus'), $('#batchIn'), prev, convertBatch);
+  };
   $('#bcopy').onclick = e => copyText(goodRows().map(r => (r.name ? r.name + ': ' : '') + r.out).join('\n'), e.target);
   $('#bcopyvals').onclick = e => copyText(goodRows().map(r => r.out).join('\n'), e.target);
   $('#bcsv').onclick = () => {
@@ -790,6 +826,7 @@ function init(){
   $('#bgpx').onclick = () => download('waypoints.gpx', 'application/gpx+xml', gpx(goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW}))));
 
   if($('#in').value) convertSingle();
+  if($('#batchIn').value.trim()) convertBatch();
 }
 
 window.SARGEO = {DATUMS, convertDatum, toUTM, fromUTM, toMGRS, fromMGRS, toLo, fromLo, plusEncode, plusDecode,
