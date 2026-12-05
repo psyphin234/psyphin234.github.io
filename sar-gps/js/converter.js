@@ -574,11 +574,52 @@ function offerUndo(statusEl, box, prev, redo){
   statusEl.querySelector('.undo').onclick = () => { box.value = prev; statusEl.innerHTML = ''; redo(); box.focus(); };
 }
 
+/* ------------------------------------------------------------ recent positions */
+// The last 20 positions converted, newest first, so one that was only read out once can be found again.
+const RECENT_KEY = 'sarRecent', RECENT_MAX = 20;
+function readRecent(){ try{ const l = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(l) ? l : []; }catch(e){ return []; } }
+function writeRecent(l){ try{ localStorage.setItem(RECENT_KEY, JSON.stringify(l)); }catch(e){} }
+function commitRecent(p){
+  clearTimeout(state.recentTimer); state.pending = null;
+  const text = p.text.trim();
+  const list = readRecent().filter(e => !(e.text === text && e.from === p.from));
+  list.unshift({t: Date.now(), text, fmt: p.fmt, from: p.from, lat: p.lat, lon: p.lon});
+  writeRecent(list.slice(0, RECENT_MAX));
+  renderRecent();
+}
+// A conversion becomes a "recent" entry straight away when it was confirmed (Enter, Convert, Paste, location),
+// otherwise once the box has stayed the same for 2 s, so half-typed positions don't fill the list.
+function queueRecent(raw, w, from, flags){
+  if(flags.skip) return;
+  const p = {text: raw, fmt: w.format, from, lat: w.latW, lon: w.lonW};
+  clearTimeout(state.recentTimer);
+  if(flags.commit){ commitRecent(p); return; }
+  state.pending = p;
+  state.recentTimer = setTimeout(() => { if($('#in').value.trim() === p.text.trim()) commitRecent(p); else state.pending = null; }, 2000);
+}
+function renderRecent(){
+  const list = readRecent(), box = $('#recentbox'), out = $('#recentList');
+  box.hidden = !list.length;
+  $('#recentCount').textContent = list.length ? `(${list.length})` : '';
+  out.innerHTML = '';
+  const today = new Date().toDateString();
+  list.forEach((e, i) => {
+    const d = new Date(e.t);
+    const when = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + (d.toDateString() === today ? '' : ' ' + d.toLocaleDateString([], {day:'numeric', month:'short'}));
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.i = i;
+    b.innerHTML = `<span class="rt">${esc(when)}</span><span class="rx">${esc(e.text)}</span><span class="rf">${esc(e.fmt)}${e.from !== 'WGS84' ? ' · ' + esc((DATUMS[e.from] || {label:e.from}).label.split(' (')[0]) : ''}</span>`;
+    out.appendChild(b);
+  });
+}
+
 async function convertSingle(){
   const seq = ++state.seq;
   const opts = readOpts();
   const raw = $('#in').value;
   saveDraft();
+  const flags = {commit: !!state.commitNext, skip: !!state.skipRecord};   // set by Enter/Convert/Paste, or by loading an old entry
+  state.commitNext = false; state.skipRecord = false;
   const res = $('#results');
   res.innerHTML = '';
   state.last = null;
@@ -593,6 +634,7 @@ async function convertSingle(){
 
     const ctx = makeCtx(w.latW, w.lonW, opts);
     state.last = {w, ctx, opts};
+    if(parsed.kind !== 'w3w') queueRecent(raw, w, parsed.wgs84 ? 'WGS84' : opts.from, flags);
     const dName = DATUMS[opts.to].label.split(' (')[0];
     let msg = `<b>Read as:</b> ${esc(w.format)}`;
     if(parsed.kind !== 'w3w' && !parsed.wgs84) msg += ` &middot; input datum ${esc(DATUMS[opts.from].label.split(' (')[0])}`;
@@ -744,15 +786,38 @@ function init(){
   // saved on every keystroke, not after the pause, so a refresh straight after typing loses nothing
   $('#in').addEventListener('input', () => { saveDraft(); clearTimeout(timer); timer = setTimeout(convertSingle, 350); });
   $('#batchIn').addEventListener('input', saveDraft);
-  $('#in').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); clearTimeout(timer); convertSingle(); } });
-  $('#go').onclick = convertSingle;
+  $('#in').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); clearTimeout(timer); state.commitNext = true; convertSingle(); } });
+  $('#go').onclick = () => { clearTimeout(timer); state.commitNext = true; convertSingle(); };
+
+  // recent positions: tap one to bring it back
+  renderRecent();
+  $('#recentList').addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    const en = readRecent()[+b.dataset.i]; if(!en) return;
+    if(DATUMS[en.from]) $('#dFrom').value = en.from;
+    saveSettings();
+    $('#in').value = en.text;
+    state.skipRecord = true;            // loading an old entry shouldn't re-order the list
+    convertSingle();
+    window.scrollTo({top: $('#in').getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth'});
+  });
+  let armed = null;
+  $('#recentClear').onclick = e => {
+    if(!armed){ e.target.textContent = 'Tap again to clear the list'; armed = setTimeout(() => { armed = null; e.target.textContent = 'Clear recent'; }, 3000); return; }
+    clearTimeout(armed); armed = null; e.target.textContent = 'Clear recent';
+    writeRecent([]); renderRecent();
+  };
+  // don't lose a just-converted position if the page is closed or reloaded within the 2 s wait
+  const flush = () => { if(state.pending) commitRecent(state.pending); };
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
   $('#clear').onclick = () => {
     const prev = $('#in').value;
     $('#in').value = ''; convertSingle(); $('#in').focus(); history.replaceState(null,'',location.pathname);
     offerUndo($('#status'), $('#in'), prev, convertSingle);
   };
   $('#paste').onclick = async () => {
-    try{ $('#in').value = await navigator.clipboard.readText(); convertSingle(); }
+    try{ $('#in').value = await navigator.clipboard.readText(); state.commitNext = true; convertSingle(); }
     catch(e){ setStatus('Your browser blocked clipboard access — long-press in the box and choose Paste instead.', 'warn'); }
   };
   $('#locate').onclick = () => {
@@ -761,7 +826,7 @@ function init(){
     navigator.geolocation.getCurrentPosition(p => {
       $('#dFrom').value = 'WGS84';
       $('#in').value = `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`;
-      convertSingle();
+      state.commitNext = true; convertSingle();
       $('#status').insertAdjacentHTML('beforeend', `<div class="msg ok">Device location (±${Math.round(p.coords.accuracy)} m), input datum set to WGS84.</div>`);
     }, err => setStatus('Couldn’t get location: ' + esc(err.message), 'warn'), {enableHighAccuracy:true, timeout:20000});
   };
@@ -772,7 +837,7 @@ function init(){
   const ex = $('#examples');
   [['dd','DD'],['ddm','DDM'],['dms','DMS'],['utm','UTM'],['mgrs','MGRS'],['lo','Lo'],['plus','Plus Code']].forEach(([k,l]) => {
     const b = document.createElement('button'); b.className = 'chip'; b.textContent = l;
-    b.onclick = () => { $('#in').value = FORMATS[k].fn(sctx); $('#dFrom').value = 'WGS84'; convertSingle(); };
+    b.onclick = () => { $('#in').value = FORMATS[k].fn(sctx); $('#dFrom').value = 'WGS84'; state.skipRecord = true; convertSingle(); };
     ex.appendChild(b);
   });
 
@@ -825,7 +890,7 @@ function init(){
   });
   $('#bgpx').onclick = () => download('waypoints.gpx', 'application/gpx+xml', gpx(goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW}))));
 
-  if($('#in').value) convertSingle();
+  if($('#in').value){ state.skipRecord = true; convertSingle(); }   // restoring a draft isn't a new entry
   if($('#batchIn').value.trim()) convertBatch();
 }
 

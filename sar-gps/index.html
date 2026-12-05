@@ -98,6 +98,12 @@
       <p class="small-print" style="margin:10px 0 0">Everything you type is saved automatically on this device, so a refresh won&rsquo;t lose it. <b>Clear</b> removes it (with an Undo).</p>
       <div id="status" aria-live="polite"></div>
     </div>
+    <details class="panel" id="recentbox" hidden>
+      <summary>Recent positions <span id="recentCount"></span></summary>
+      <div id="recentList" class="recent"></div>
+      <div class="actions"><button type="button" class="small" id="recentClear">Clear recent</button></div>
+    </details>
+
     <div class="grid" id="results"></div>
   </section>
 

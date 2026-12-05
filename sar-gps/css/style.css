@@ -490,5 +490,12 @@ td.mono{font-family:var(--mono);word-break:break-word}
 .help p{margin:8px 0}
 .help table td:first-child{white-space:nowrap;color:var(--text-muted);padding-right:16px}
 
+.recent{display:grid;gap:6px;margin-top:10px}
+.recent button{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline;text-align:left;width:100%;min-height:52px;
+  padding:8px 12px;color:var(--text);font-weight:500;background:var(--surface-2)}
+.recent .rt{color:var(--text-muted);font-variant-numeric:tabular-nums;font-size:.85rem}
+.recent .rx{font-family:var(--mono);word-break:break-word}
+.recent .rf{grid-column:2;color:var(--text-muted);font-size:.78rem;font-weight:400}
+
 .site-footer p a{color:var(--accent)}
 @media print{.tabs,.actions,.chips{display:none}}
