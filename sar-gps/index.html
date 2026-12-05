@@ -100,7 +100,7 @@
 
     <details class="panel" id="w3wbox">
       <summary>what3words settings</summary>
-      <p class="small-print">what3words is a proprietary system and cannot be calculated offline. This page calls the what3words API using <b>your own</b> API key (free keys are available from <a href="https://accounts.what3words.com/create-api-key" target="_blank" rel="noopener">what3words</a>). The key is saved only in this browser. Note that the position you convert is sent to what3words &mdash; don&rsquo;t use it for anything sensitive that your agency wouldn&rsquo;t send to a third party.</p>
+      <p class="small-print">what3words is proprietary and can&rsquo;t be calculated offline, so with no key this page gives you a <b>Find on what3words.com</b> button that opens the position there. To convert on this page instead, paste a what3words API key from a plan that includes the conversion calls. The free plan covers AutoSuggest only, so it won&rsquo;t work. The key is saved only in this browser. Either way, the position is sent to what3words when you use it &mdash; don&rsquo;t use it for anything your agency wouldn&rsquo;t send to a third party.</p>
       <label for="w3wKey">API key</label>
       <input type="password" id="w3wKey" autocomplete="off" placeholder="XXXXXXXX">
     </details>
@@ -145,7 +145,7 @@
         <tr><td>MGRS</td><td><code>34HBK6234540123</code> &nbsp; <code>34H BK 62345 40123</code></td></tr>
         <tr><td>SA Lo grid</td><td><code>Lo19 Y 12345.6 X 3760000.0</code> &nbsp; <code>Lo19 12345.6 3760000.0</code> (Y first, then X)</td></tr>
         <tr><td>Plus Code (Google Maps)</td><td>Full codes only: <code>4FRW3X8W+WR</code> &mdash; a short code like <code>3X8W+WR Cape Town</code> needs its town, so use the full version (tap the code in Google Maps to see it, or ask for the &ldquo;global code&rdquo;).</td></tr>
-        <tr><td>what3words</td><td><code>///filled.count.soap</code> (needs an API key &mdash; see below the results)</td></tr>
+        <tr><td>what3words</td><td><code>///filled.count.soap</code> (opens on what3words.com; converts on this page only with a paid-plan API key)</td></tr>
       </table></div>
 
       <h3>Datums &mdash; the thing that bites in the field</h3>

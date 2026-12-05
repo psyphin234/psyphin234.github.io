@@ -456,6 +456,7 @@ async function w3wFetch(path, key){
   if(j.error) throw new ParseError('what3words: ' + (j.error.message || j.error.code));
   return j;
 }
+const w3wUrl = path => 'https://what3words.com/' + encodeURIComponent(path).replace(/%2C/g, ',');
 async function w3wToCoords(words, key){
   const j = await w3wFetch('convert-to-coordinates?words=' + encodeURIComponent(words), key);
   return [j.coordinates.lat, j.coordinates.lng];
@@ -526,9 +527,13 @@ async function convertSingle(){
     const key = localStorage.getItem('w3wKey') || '';
     let w;
     if(parsed.kind === 'w3w'){
-      if(!key) throw new ParseError('To convert a what3words address, add your what3words API key (see “what3words settings” below).');
+      const w3wLink = `<a class="linkbtn" href="${w3wUrl(parsed.words)}" target="_blank" rel="noopener">Open ///${esc(parsed.words)} on what3words.com</a>`;
+      const manual = why => setStatus(`${why} Open the address on what3words.com, read its latitude and longitude there, and paste them here.<br><br>${w3wLink}`, 'warn');
+      if(!key){ manual('Converting a what3words address needs a what3words API key on a paid plan (the free plan doesn’t include it).'); return; }
       setStatus('Looking up what3words…', 'ok');
-      const [lat, lon] = await w3wToCoords(parsed.words, key);
+      let lat, lon;
+      try{ [lat, lon] = await w3wToCoords(parsed.words, key); }
+      catch(e){ if(seq !== state.seq) return; manual(esc(e.message) + '.'); return; }
       if(seq !== state.seq) return;
       w = {latW: lat, lonW: lon, format: 'what3words ///' + parsed.words, notes:['what3words is always WGS84 — the input datum setting was ignored.']};
     } else w = toWGS84(parsed, opts);
@@ -558,7 +563,9 @@ async function convertSingle(){
     const plus = plusEncode(w.latW, w.lonW);
     res.appendChild(card('Plus Code', plus, {tag:'WGS84', note:`Paste into Google Maps. 10-digit form: <span style="font-family:var(--mono)">${plus.slice(0,-1)}</span>`}));
 
-    const w3wCard = card('what3words', key ? 'looking up…' : '', {tag:'WGS84', note: key ? 'Position is sent to what3words to look this up.' : 'Add an API key under “what3words settings” to enable.'});
+    const w3wFind = {text:'Find on what3words.com', href: w3wUrl(w.latW.toFixed(6) + ',' + w.lonW.toFixed(6))};
+    const w3wNoKey = 'Not converted on this page. Use the button to see the what3words address for this position (the position is sent to what3words when you click).';
+    const w3wCard = card('what3words', key ? 'looking up…' : '', {tag:'WGS84', note: key ? 'Position is sent to what3words to look this up.' : w3wNoKey, links: key ? [] : [w3wFind]});
     res.appendChild(w3wCard);
     if(key){
       coordsToW3w(w.latW, w.lonW, key).then(words => {
@@ -567,7 +574,7 @@ async function convertSingle(){
         w3wCard.replaceWith(nc);
       }).catch(e => {
         if(seq !== state.seq) return;
-        w3wCard.replaceWith(card('what3words', '', {tag:'WGS84', note:`<span class="bad">${esc(e.message)}</span>`}));
+        w3wCard.replaceWith(card('what3words', '', {tag:'WGS84', note:`<span class="bad">${esc(e.message)}</span><br>${w3wNoKey}`, links:[w3wFind]}));
       });
     }
 
