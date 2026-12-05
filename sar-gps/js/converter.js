@@ -117,18 +117,20 @@ function toMGRS(u, digits){
   if(!colL) return null;
   const e = String(Math.floor(u.E) % 100000).padStart(5,'0').slice(0, digits);
   const n = String(Math.floor(u.N) % 100000).padStart(5,'0').slice(0, digits);
-  return `${u.zone}${u.band} ${colL}${rowL} ${e} ${n}`.trim();
+  return `${pad(u.zone,2)}${u.band} ${colL}${rowL} ${e} ${n}`.trim();
 }
 function fromMGRS(zone, band, colL, rowL, digs, ell){
   const colSet = MGRS_COL[(zone-1)%3];
   const ci = colSet.indexOf(colL);
-  if(ci < 0) throw new Error(`Column letter ${colL} isn't valid in zone ${zone} (valid: ${colSet[0]}–${colSet[7]}).`);
+  if(ci < 0) throw new ParseError(`Column letter ${colL} isn't valid in zone ${zone} (valid: ${colSet[0]}–${colSet[7]}).`);
   const ri = (MGRS_ROW.indexOf(rowL) - (zone%2===0 ? 5 : 0) + 20) % 20;
   const half = digs.length/2, scale = Math.pow(10, 5-half);
   const e = (ci+1)*100000 + (half ? parseInt(digs.slice(0,half),10) : 0)*scale + scale/2;
   const nBase = ri*100000 + (half ? parseInt(digs.slice(half),10) : 0)*scale + scale/2;
   const south = BANDS.indexOf(band) < 10;
   const bi = BANDS.indexOf(band), lo = -80 + 8*bi, hi = bi === 19 ? 84 : lo + 8;
+  const cell = Math.pow(10, 5-half);
+  const tolDeg = cell*0.75/111000 + 0.0003;          // the square's centre may sit a little outside the band when the square is big
   let best = null;
   for(let k=0;k<=5;k++){
     const N = nBase + 2000000*k;
@@ -137,7 +139,7 @@ function fromMGRS(zone, band, colL, rowL, digs, ell){
     const miss = ll[0] < lo ? lo-ll[0] : ll[0] > hi ? ll[0]-hi : 0;
     if(!best || miss < best.miss) best = {miss, ll};
   }
-  if(!best || best.miss > 0.5) throw new Error('That MGRS reference is not inside its latitude band — check the band letter and the two grid letters.');
+  if(!best || best.miss > tolDeg) throw new ParseError('That MGRS reference is not inside its latitude band — check the band letter and the two grid letters.');
   return best.ll;
 }
 
@@ -249,6 +251,7 @@ function normalise(s){
 
 function groupValue(g, hemi, label){
   if(g.length < 1 || g.length > 3) throw new ParseError(`Couldn't read the ${label} part.`);
+  for(let i=0;i<g.length-1;i++) if(g[i].v % 1 !== 0) throw new ParseError(`In ${label}, only the last number can have decimals (degrees and minutes must be whole numbers).`);
   const d = Math.abs(g[0].v), m = g[1] ? g[1].v : 0, s = g[2] ? g[2].v : 0;
   if(m < 0 || s < 0) throw new ParseError('Minutes and seconds can’t be negative.');
   if(m >= 60 || s >= 60) throw new ParseError(`Minutes/seconds must be under 60 (${label}).`);
@@ -288,11 +291,15 @@ function parseGeographic(text, opts){
     }
   }
 
-  const re = new RegExp(`(?<![A-Z])([NSEW])(?![A-Z])|(${NUM})`, 'g');
+  // (no regex look-behind: iPhones older than iOS 16.4 don't support it)
+  const re = new RegExp(`([NSEW])(?![A-Z])|(${NUM})`, 'g');
   const toks = [];
   let rest = s.replace(/["']/g, ' ');
-  rest = rest.replace(re, (all, h, n) => {
-    if(h) toks.push({h}); else toks.push({v: parseFloat(n), neg: n.trim().startsWith('-')});
+  rest = rest.replace(re, (all, h, n, offset, str) => {
+    if(h){
+      if(offset > 0 && /[A-Z]/.test(str.charAt(offset-1))) return all;     // part of a longer word, not a hemisphere letter
+      toks.push({h});
+    } else toks.push({v: parseFloat(n), neg: n.trim().startsWith('-'), plus: n.trim().startsWith('+')});
     return ' ';
   });
   rest = rest.replace(/\b(LATITUDE|LONGITUDE|LAT|LON|LNG|LONG|DEG|MIN|SEC|LL)\b/g,' ').replace(/[\s,;:\/|()=]+/g,'');
@@ -329,7 +336,7 @@ function parseGeographic(text, opts){
   }
   if(Math.abs(lat) > 90) throw new ParseError('Latitude must be between −90 and 90.');
   if(Math.abs(lon) > 180) throw new ParseError('Longitude must be between −180 and 180.');
-  if(!hemis.length && !latG[0].neg && lat > 0 && opts.southDefault){
+  if(!hemis.length && !latG[0].neg && !latG[0].plus && lat > 0 && opts.southDefault){
     lat = -lat;
     notes.push(`No N/S or minus sign given — latitude taken as <b>South</b>. (Change under “More options”.)`);
   }
@@ -359,7 +366,7 @@ function parseInput(raw, opts){
   m = U.match(/^LO\.?\s*(\d{2})\b[\s,;:]*(.*)$/);
   if(m){
     const cm = +m[1];
-    if(cm < 15 || cm > 33 || cm%2 === 0) throw new ParseError('Lo zone must be an odd number from 15 to 33 (central meridian).');
+    if(cm < 11 || cm > 41 || cm%2 === 0) throw new ParseError('Lo zone must be an odd number (11 to 41) — it is the central meridian, e.g. Lo19 for 18°E–20°E.');
     const nums = [...m[2].matchAll(new RegExp(`([XY])?\\s*[:=]?\\s*(${NUM})`, 'g'))];
     if(nums.length !== 2) throw new ParseError('Lo grid needs two numbers: Y (westing) then X (southing).');
     let Y, X;
@@ -383,7 +390,7 @@ function parseInput(raw, opts){
   }
 
   // UTM, band letter
-  m = U.match(new RegExp(`^(?:UTM\\s*)?(\\d{1,2})\\s*([C-HJ-NP-X])\\s+(\\d+(?:\\.\\d+)?)\\s*(?:M?E)?[\\s,;]+(\\d+(?:\\.\\d+)?)\\s*(?:M?N)?$`));
+  m = U.match(new RegExp(`^(?:UTM\\s*)?(\\d{1,2})\\s*([C-HJ-NP-X])[\\s,;]+(?:E\\s*[:=]?\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:M\\s*)?(?:E)?[\\s,;]+(?:N\\s*[:=]?\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:M\\s*)?(?:N)?$`));
   let hemiWord = null;
   if(!m){
     m = U.match(new RegExp(`^(?:UTM\\s*)?(\\d{1,2})\\s*(NORTH|SOUTH)\\s+(\\d+(?:\\.\\d+)?)\\s*(?:M?E)?[\\s,;]+(\\d+(?:\\.\\d+)?)\\s*(?:M?N)?$`));
@@ -393,16 +400,20 @@ function parseInput(raw, opts){
     const zone = +m[1], E = +m[3], N = +m[4];
     if(zone < 1 || zone > 60) throw new ParseError('UTM zone must be 1–60.');
     const notes = [];
-    let south;
+    let south, band = null;
     if(hemiWord) south = hemiWord === 'SOUTH';
     else {
-      south = BANDS.indexOf(m[2]) < 10;
-      if(m[2] === 'N' || m[2] === 'S')
-        notes.push(`“${m[2]}” is read as a latitude <b>band</b> (northern hemisphere). If you meant the ${m[2]==='S'?'southern':'northern'} hemisphere, write “${m[2]==='S'?'south':'north'}” in full.`);
+      south = BANDS.indexOf(m[2]) < 10; band = m[2];
+      if(m[2] === 'N' || m[2] === 'S'){
+        // N and S are also latitude bands (0–8°N and 32–40°N). Does the northing fit that band, or did they mean the hemisphere?
+        const fitsBand = m[2] === 'S' ? (N >= 3.4e6 && N <= 4.5e6) : (N <= 0.95e6);
+        if(fitsBand) notes.push(`“${m[2]}” is read as a latitude <b>band</b> (northern hemisphere). If you meant the ${m[2]==='S'?'southern':'northern'} hemisphere, write “${m[2]==='S'?'south':'north'}” in full.`);
+        else { south = m[2] === 'S'; band = null; notes.push(`“${m[2]}” can't be a latitude band with that northing, so it was read as the <b>${m[2]==='S'?'southern':'northern'} hemisphere</b>. Check this is what you meant.`); }
+      }
     }
     if(E < 100000 || E > 900000) notes.push('Easting looks unusual (normally 100 000 – 900 000) — check for a typo.');
     if(N > 10000000) throw new ParseError('Northing can’t exceed 10 000 000.');
-    return {kind:'grid', fn: ell => fromUTM(zone, E, N, south, ell),
+    return {kind:'grid', fn: ell => fromUTM(zone, E, N, south, ell), band,
             format:`UTM zone ${zone}${hemiWord ? ' ' + hemiWord.toLowerCase() : m[2]}`, notes};
   }
 
@@ -429,6 +440,8 @@ function toWGS84(parsed, opts){
   if(parsed.kind === 'grid'){
     [lat, lon] = parsed.fn(DATUMS[opts.from]);
     if(!isFinite(lat) || !isFinite(lon)) throw new ParseError('Those grid numbers don’t give a valid position.');
+    if(parsed.band && bandFor(lat) && bandFor(lat) !== parsed.band)
+      notes.push(`You wrote latitude band <b>${parsed.band}</b>, but this position is in band <b>${bandFor(lat)}</b>. Check the band letter and the northing for a typing slip.`);
     [lat, lon] = convertDatum(lat, lon, opts.from, 'WGS84');
   } else if(parsed.wgs84){
     lat = parsed.lat; lon = parsed.lon;
@@ -436,6 +449,8 @@ function toWGS84(parsed, opts){
   } else {
     [lat, lon] = convertDatum(parsed.lat, parsed.lon, opts.from, 'WGS84');
   }
+  if(lat > 0.5 || lat < -36 || lon < 8 || lon > 45)
+    notes.push(`This position (${fmtDD(lat, lon, 4)}) is <b>outside southern Africa</b>. If that is not what you expect, check the hemisphere (N/S), the zone number and the band or grid letters.`);
   return {latW: lat, lonW: lon, format: parsed.format, notes};
 }
 function makeCtx(latW, lonW, opts){
@@ -852,9 +867,10 @@ function init(){
   $('#bcopyvals').onclick = e => copyText(goodRows().map(r => r.out).join('\n'), e.target);
   $('#bcsv').onclick = () => {
     const q = v => '"' + String(v).replace(/"/g,'""') + '"';
+    const safe = v => /^[=+\-@\t\r]/.test(String(v)) ? "'" + v : v;     // a name like =HYPERLINK(...) must not run as a formula
     const o = readOpts();
     const head = ['name','input','read_as','lat_wgs84','lon_wgs84','output_format','output_datum','output'];
-    const rows = goodRows().map(r => [r.name, r.line, r.read, r.latW.toFixed(7), r.lonW.toFixed(7), FORMATS[r.fmt].title, o.to, r.out].map(q).join(','));
+    const rows = goodRows().map(r => [safe(r.name), /^[=@\t\r]/.test(r.line) ? "'" + r.line : r.line, r.read, r.latW.toFixed(7), r.lonW.toFixed(7), FORMATS[r.fmt].title, o.to, r.out].map(q).join(','));
     download('coordinates.csv', 'text/csv', [head.join(','), ...rows].join('\r\n') + '\r\n');
   };
   const pts = () => goodRows().map(r => ({name:r.name, lat:r.latW, lon:r.lonW, desc: `${r.line} → ${r.out}`}));
@@ -895,6 +911,6 @@ function init(){
 }
 
 window.SARGEO = {DATUMS, convertDatum, toUTM, fromUTM, toMGRS, fromMGRS, toLo, fromLo, plusEncode, plusDecode,
-                 parseInput, toWGS84, makeCtx, FORMATS, fmtDDM, fmtDMS, fmtDD};
+                 parseInput, toWGS84, makeCtx, FORMATS, fmtDDM, fmtDMS, fmtDD, ParseError, gpx, kml, geojson, readWaypointFile};
 init();
 })();

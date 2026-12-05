@@ -154,13 +154,13 @@
 
       <h3>Datums &mdash; the thing that bites in the field</h3>
       <p><b>WGS84 / Hartebeesthoek94</b> is what every handheld GPS, phone, Google Maps and current NGI (Chief Directorate: National Geo-spatial Information) products use. For rescue work the two are the same thing.</p>
-      <p><b>Cape Datum</b> (Clarke 1880) is on older 1:50&nbsp;000 topo sheets. Read a coordinate off an old map and type it in as <i>Cape</i>, or the same point differs by roughly 50&ndash;100&nbsp;m between the two datums (about 60&nbsp;m in Cape Town). <b>Arc 1950</b> is the equivalent for Zimbabwe, Botswana, Mozambique, Lesotho, Eswatini and neighbours. Check the datum printed in the map margin &mdash; and what your GPS is set to.</p>
+      <p><b>Cape Datum</b> (Clarke 1880) is on older 1:50&nbsp;000 topo sheets. Read a coordinate off an old map and type it in as <i>Cape</i>, or the same point differs by roughly 40&ndash;70&nbsp;m between the two datums in most of South Africa (about 60&nbsp;m in Cape Town, 70&nbsp;m in Pretoria), and up to about 130&nbsp;m further north. <b>Arc 1950</b> is the equivalent for Zimbabwe, Botswana, Mozambique, Lesotho, Eswatini and neighbours. Check the datum printed in the map margin &mdash; and what your GPS is set to.</p>
       <p>The Cape/Arc shifts here are a standard three-parameter approximation: accurate to a few metres in most of South Africa but not survey grade. Where a map publishes its own WGS84 offset, trust the map.</p>
       <p>Plus Codes, what3words and the Google/OpenStreetMap links are always WGS84; the converter handles that for you.</p>
 
       <h3>Grids</h3>
       <p><b>UTM</b> zones in southern Africa run 33 to 36 (the 33/34 boundary is at 18&deg;E, which runs through Cape Town&rsquo;s west coast &mdash; use <i>Force UTM zone</i> under More options when an exercise keeps everyone on one zone).</p>
-      <p><b>Lo grid</b> is the South African system: Transverse Mercator with central meridians on odd degrees (Lo15 &hellip; Lo33), scale factor 1, and coordinates in metres where <b>Y is westing</b> and <b>X is southing</b> &mdash; so a point east of the central meridian has a negative Y, and every point in South Africa has a positive X. Output shown to 0.1&nbsp;m.</p>
+      <p><b>Lo grid</b> is the South African system: Transverse Mercator with central meridians on odd degrees (Lo15 &hellip; Lo33 across South Africa; Lo11 &hellip; Lo41 are accepted for the neighbours), scale factor 1, and coordinates in metres where <b>Y is westing</b> and <b>X is southing</b> &mdash; so a point east of the central meridian has a negative Y, and every point in South Africa has a positive X. Output shown to 0.1&nbsp;m.</p>
       <p><b>MGRS</b> is truncated (not rounded) to the square&rsquo;s south-west corner, the usual convention. When you enter a low-precision MGRS reference, the centre of the square is used.</p>
       <p>A UTM zone letter is read as a <i>latitude band</i> (C&ndash;X). Band <code>N</code> and <code>S</code> are therefore in the <b>northern</b> hemisphere &mdash; for southern hemisphere in &ldquo;hemisphere&rdquo; style, write <code>south</code> instead of a letter.</p>
 

@@ -4,7 +4,7 @@
  * VERSION whenever any file changes, so visitors pick up the new files;
  * check-sw.py checks that every local file the page uses is in FILES.
  */
-const VERSION = "sar-gps-2026-12-05-1";
+const VERSION = "sar-gps-2026-12-05-2";
 const FILES = [
   "./",
   "index.html",
