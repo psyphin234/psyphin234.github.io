@@ -11,9 +11,7 @@
   <link rel="icon" href="favicon-96x96.png" type="image/png" sizes="96x96">
   <link rel="icon" href="favicon-192x192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -34,6 +32,7 @@
   </header>
 
   <main id="main" class="wrap">
+  <p class="offline-line"><strong>Works offline</strong> <span id="offline-state">once you have opened it with signal.</span> Nothing you type leaves your phone.<span class="install" id="install" hidden> <button type="button" class="small install-button" id="install-button">Add to home screen</button><span class="install-help" id="install-help" hidden></span></span></p>
   <section class="panel" aria-label="Datum and options">
     <div class="row">
       <div>
@@ -184,6 +183,17 @@
 
   <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
   <script src="js/converter.js"></script>
+  <script src="js/install.js"></script>
+  <script>
+    // Save the page on this device so it opens with no signal, and say so once that has happened.
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.ready.then(function () {
+        var el = document.getElementById("offline-state");
+        if (el) { el.textContent = "and is saved on this device now, so it opens with no signal."; el.classList.add("ok"); }
+      });
+    }
+  </script>
   <script src="js/circuit.js"></script>
 </body>
 </html>

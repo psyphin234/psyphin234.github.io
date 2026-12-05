@@ -1,3 +1,5 @@
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("../fonts/inter-latin-var.woff2") format("woff2")}
+@font-face{font-family:"Sora";font-style:normal;font-weight:500 700;font-display:swap;src:url("../fonts/sora-latin-var.woff2") format("woff2")}
 :root{
   --bg:#040817; --surface:#0b1330; --surface-2:#101a3c;
   --glass:rgba(11,19,48,.58); --glass-2:rgba(16,26,60,.6);
@@ -527,3 +529,11 @@ td.mono{font-family:var(--mono);word-break:break-word}
   .help td code{display:inline-block;margin:2px 4px 2px 0;white-space:normal;overflow-wrap:anywhere}
 }
 @media print{.tabs,.actions,.chips{display:none}}
+
+/* offline line + install button */
+.offline-line{margin:0 0 14px;font-size:.88rem;color:var(--text-muted)}
+.offline-line strong{color:var(--text)}
+#offline-state.ok{color:var(--ok,#4be3a0)}
+.install{display:block;margin-top:8px}
+.install-button{margin:0}
+.install-help{display:block;margin-top:6px;color:var(--text)}
