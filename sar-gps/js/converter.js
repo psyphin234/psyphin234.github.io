@@ -910,7 +910,31 @@ function init(){
   if($('#batchIn').value.trim()) convertBatch();
 }
 
+/* ------------------------------------------- decorative scrolling feed in the header (wide screens only) */
+// Real positions around southern Africa, converted by the same code as everything else, in every format and datum.
+function buildCoordFeed(){
+  const track = $('#coordTrack'); if(!track) return;
+  const places = [[-33.9628,18.4098],[-26.2041,28.0473],[-29.8587,31.0218],[-25.7461,28.1881],[-33.9608,25.6022],[-29.0852,26.1596],
+    [-23.9045,29.4689],[-25.4753,30.9694],[-28.7282,24.7499],[-28.4478,21.2561],[-33.9630,22.4617],[-33.0153,27.9116],[-28.7830,32.0377],
+    [-29.6643,17.8865],[-34.4187,19.2345],[-28.9486,29.2056],[-24.9948,31.5919],[-34.1831,22.1460],[-22.5609,17.0658],[-24.6282,25.9231],
+    [-25.9692,32.5732],[-29.3151,27.4869],[-17.8252,31.0335],[-26.3054,31.1367],[-30.5595,22.9375],[-31.5900,28.7800]];
+  for(let i = places.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [places[i], places[j]] = [places[j], places[i]]; }
+  const kinds = ['dd','utm','ddm','mgrs','lo','dms','plus'];
+  const tags = {dd:'DD', ddm:'DDM', dms:'DMS', utm:'UTM', mgrs:'MGRS', lo:'Lo', plus:'Plus'};
+  const rows = [];
+  for(let i = 0; i < 26; i++){
+    const kind = kinds[i % kinds.length], p = places[i % places.length];
+    const datum = (kind === 'plus' || kind === 'mgrs' || Math.random() < 0.7) ? 'WGS84' : (Math.random() < 0.5 ? 'CAPE' : 'ARC1950');
+    const lat = p[0] + (Math.random()-.5)*0.3, lon = p[1] + (Math.random()-.5)*0.3;
+    const text = safeFormat(kind, makeCtx(lat, lon, {to: datum, utmZone: null, loZone: null, mgrsDp: 5}));
+    if(text) rows.push(`<div><span class="ct">${tags[kind]}${datum !== 'WGS84' ? ' ' + (datum === 'CAPE' ? 'Cape' : 'Arc') : ''}</span>${esc(text.replace(/\s{2,}/g, ' '))}</div>`);
+  }
+  track.innerHTML = rows.join('') + rows.join('');          // twice, so the loop has no seam
+  track.style.animationDuration = (rows.length * 1.5) + 's';
+}
+
 window.SARGEO = {DATUMS, convertDatum, toUTM, fromUTM, toMGRS, fromMGRS, toLo, fromLo, plusEncode, plusDecode,
                  parseInput, toWGS84, makeCtx, FORMATS, fmtDDM, fmtDMS, fmtDD, ParseError, gpx, kml, geojson, readWaypointFile};
 init();
+buildCoordFeed();
 })();

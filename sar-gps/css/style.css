@@ -537,3 +537,17 @@ td.mono{font-family:var(--mono);word-break:break-word}
 .install{display:block;margin-top:8px}
 .install-button{margin:0}
 .install-help{display:block;margin-top:6px;color:var(--text)}
+
+/* decorative scrolling coordinates, top right of the header (wide screens only, never on phones) */
+.coord-feed{display:none}
+@media (min-width:1200px){
+  .coord-feed{display:block;position:absolute;top:0;bottom:0;right:max(20px, calc((100vw - 1120px) / 2 + 20px));width:290px;overflow:hidden;
+    pointer-events:none;user-select:none;-webkit-user-select:none;opacity:.8;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 78%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 78%,transparent 100%)}
+  .coord-track{font-family:var(--mono);font-size:12px;line-height:24px;white-space:nowrap;color:rgba(127,214,255,.62);
+    animation:coordscroll linear infinite;will-change:transform}
+  .coord-track .ct{display:inline-block;min-width:74px;margin-right:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(143,123,255,.75)}
+}
+@keyframes coordscroll{to{transform:translateY(-50%)}}
+@media (prefers-reduced-motion:reduce){.coord-track{animation:none !important}}
+@media print{.coord-feed{display:none !important}}
