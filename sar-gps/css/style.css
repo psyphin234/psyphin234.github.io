@@ -429,7 +429,12 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input::placeholder,textarea::placeholder{color:var(--text-muted);font-weight:400}
 select option{color:var(--text);background:var(--surface-2);font-weight:400}
 select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-#in{font-size:1.15rem;min-height:88px}
+/* The position box (owner, 2026-12-14: on a phone one position ran over several lines and the box
+   looked huge). Inter, not monospace, so a whole position fits on one line on a 360 px phone:
+   DD, DDM, DMS, UTM, MGRS, Lo and Plus Codes all do. Fixed-width digits and a slashed zero keep the
+   figures easy to check; 16px stops iPhones zooming in when it's tapped. Two rows high (rows="2"). */
+#in{font-family:var(--font-body);font-size:1rem;font-feature-settings:"tnum","zero";padding-right:28px;min-height:0}
+@media (max-width:420px){.panel--position{padding-left:12px;padding-right:12px}}
 .row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 button{font:inherit;font-size:.9rem;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;cursor:pointer;
